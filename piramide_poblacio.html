@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Piràmide de població – 6 franges d’edat</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121833;
+      --panel-2: #0f1530;
+      --text: #e9ecf1;
+      --muted: #b9c2d0;
+      --accent: #6ee7ff;
+      --male: #3b82f6;    /* Blau */
+      --female: #ec4899;  /* Magenta */
+      --axis: #93a3b8;
+      --grid: #233053;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --card-radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+      background: linear-gradient(180deg, #0b1020 0%, #0a1226 100%);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+    }
+
+    header h1 {
+      font-size: clamp(1.25rem, 2.5vw, 1.8rem);
+      margin: 0 0 6px;
+      letter-spacing: 0.2px;
+    }
+    header p {
+      margin: 0 0 18px;
+      color: var(--muted);
+    }
+
+    /* Donem més espai al panell del diagrama */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr; /* diagrama més ample */
+      gap: 18px;
+    }
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+      border: 1px solid #1b2342;
+      border-radius: var(--card-radius);
+      padding: 16px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+    .card h2 {
+      font-size: 1.05rem;
+      margin: 0 0 12px;
+    }
+
+    /* Formulari d'entrada */
+    .inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+    .inputs .head {
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 4px 6px 8px;
+    }
+    .inputs .age {
+      font-weight: 600;
+      color: var(--accent);
+      padding: 6px 8px;
+      background: rgba(110,231,255,0.06);
+      border: 1px solid rgba(110,231,255,0.18);
+      border-radius: 8px;
+    }
+    .inputs input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #2a3560;
+      background: #0c1330;
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .inputs input[type="number"]:focus {
+      border-color: #4e6bff;
+      box-shadow: 0 0 0 3px rgba(78,107,255,0.25);
+    }
+    .helper {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .btns {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    button {
+      background: #11214d;
+      color: var(--text);
+      border: 1px solid #2a3560;
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform .05s ease, background .2s ease, border-color .2s ease;
+    }
+    button:hover { background: #142a60; border-color: #3b4a82; }
+    button:active { transform: translateY(1px); }
+    .secondary { background: #191f3d; }
+    .good { background: #123320; border-color: #1f6c3b; }
+    .warn { background: #402e12; border-color: #7a5412; }
+
+    /* Resum & taula */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+    @media (max-width: 640px) {
+      .summary { grid-template-columns: 1fr; }
+    }
+    .pill {
+      background: #0d1433;
+      border: 1px solid #253062;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .pill strong { color: #fff; }
+    .male { color: var(--male); }
+    .female { color: var(--female); }
+
+    .table-wrap {
+      overflow: auto;
+      margin-top: 12px;
+      border: 1px solid #22305a;
+      border-radius: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+      background: #0c1330;
+    }
+    thead th {
+      background: #0f163b;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    th, td {
+      border-bottom: 1px solid #1a2450;
+      padding: 8px 10px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    tbody tr:hover td { background: rgba(255,255,255,0.03); }
+
+    /* Piràmide */
+    .pyramid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      height: 680px;        /* més alta per veure millor diferències */
+      min-height: 520px;
+    }
+    .pyramid-header {
+      display: grid;
+      grid-template-columns: 1fr 76px 1fr; /* eix una mica més ample */
+      align-items: center;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .pyramid-header .left { color: var(--female); text-align: left; }
+    .pyramid-header .center { color: var(--muted); text-align: center; }
+    .pyramid-header .right { color: var(--male); text-align: right; }
+
+    .chart {
+      position: relative;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 76px 1fr;  /* esquerra | eix | dreta */
+      gap: 0;
+      border: 1px solid #22305a;
+      border-radius: 12px;
+      background: #0c1330;
+      padding: 14px 10px; /* més aire */
+    }
+    .axis {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    .axis::before {
+      content: "";
+      position: absolute;
+      left: calc(50% - 1.5px);
+      top: 0; bottom: 0;
+      width: 3px; /* eix més visible */
+      background: var(--axis);
+      opacity: 0.9;
+      border-radius: 1px;
+    }
+    .side {
+      position: relative;
+      display: flex;
+      flex-direction: column-reverse; /* jove a baix, gran a dalt */
+      gap: 6px;
+      padding: 4px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr;
+      align-items: center;
+      height: calc((100% - 6*6px)/6); /* repartir l’alçada entre les 6 franges */
+      min-height: 56px; /* més alçada per fila */
+      position: relative;
+    }
+
+    /* ---- Barres des de l’eix cap enfora ---- */
+    .bar {
+      height: 78%;          /* més gruixut per visibilitat */
+      width: 100%;          /* s’escalen amb scaleX */
+      align-self: center;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      font-size: 0.92rem;   /* lleugerament més gran */
+      font-weight: 700;
+      letter-spacing: .2px;
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+      transform: scaleX(0);
+      transition: transform .25s ease;
+      will-change: transform;
+    }
+    .bar.female {
+      background: linear-gradient(90deg, rgba(236,72,153,0.25), rgba(236,72,153,0.55));
+      color: #ffd9eb;
+      justify-content: flex-start;
+      padding-left: 8px;
+      transform-origin: right center;  /* creixement des de l’eix cap a l’esquerra */
+    }
+    .bar.male {
+      background: linear-gradient(90deg, rgba(59,130,246,0.35), rgba(59,130,246,0.65));
+      color: #dfeaff;
+      justify-content: flex-end;
+      padding-right: 8px;
+      transform-origin: left center;   /* creixement des de l’eix cap a la dreta */
+    }
+    /* ---------------------------------------- */
+
+    .age-labels {
+      position: absolute;
+      inset: 4px 0;
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .age-label {
+      text-align: center;
+      color: #c9d2e6;      /* una mica més de contrast */
+      font-size: 0.95rem;  /* una mica més gran */
+      opacity: 0.95;
+    }
+
+    .ticks {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, transparent 49.5%, var(--axis) 49.5%, var(--axis) 50.5%, transparent 50.5%),
+        repeating-linear-gradient(to left, transparent, transparent 39px, rgba(255,255,255,0.04) 40px),
+        repeating-linear-gradient(to right, transparent, transparent 39px, rgba(255,255,255,0.04) 40px);
+      background-size: 60px 100%, 50% 100%, 50% 100%;
+      background-position: center center, left top, right top;
+      background-repeat: no-repeat, repeat, repeat;
+      border-radius: 10px;
+    }
+    .scale {
+      display: grid;
+      grid-template-columns: 1fr 76px 1fr;
+      font-size: 0.95rem; /* una mica més gran */
+      margin-top: 6px;
+      color: var(--muted);
+    }
+    .scale > div { display: flex; justify-content: space-between; gap: 8px; }
+    .scale .left div { width: 50%; }
+    .scale .right { justify-content: flex-end; }
+    .scale .right div { width: 50%; text-align: right; }
+
+    .footnote {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .legend {
+      display: inline-flex;
+      gap: 12px;
+      align-items: center;
+      margin-left: 8px;
+      font-weight: 600;
+    }
+    .dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.m { background: var(--male); }
+    .dot.f { background: var(--female); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Piràmide de població (6 franges d’edat)</h1>
+      <p>
+        Introdueix les persones per franja d’edat i sexe. Es calcularan els percentatges i es dibuixarà la piràmide en temps real.
+        <span class="legend">
+          <span class="dot f"></span> Dones (esquerra)
+          <span class="dot m"></span> Homes (dreta)
+        </span>
+      </p>
+    </header>
+
+    <div class="grid">
+      <!-- Bloc d'entrada i resultats -->
+      <section class="card" aria-labelledby="form-title">
+        <h2 id="form-title">Dades d’entrada</h2>
+
+        <div class="inputs" role="table" aria-label="Entrades per franja i sexe">
+          <div class="head" role="columnheader">Franja d’edat</div>
+          <div class="head" role="columnheader">Dones</div>
+          <div class="head" role="columnheader">Homes</div>
+
+          <!-- 0–14 -->
+          <div class="age" role="rowheader">0–14</div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="F_0_14" aria-label="Dones 0 a 14 anys"></div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="M_0_14" aria-label="Homes 0 a 14 anys"></div>
+
+          <!-- 15–29 -->
+          <div class="age" role="rowheader">15–29</div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="F_15_29" aria-label="Dones 15 a 29 anys"></div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="M_15_29" aria-label="Homes 15 a 29 anys"></div>
+
+          <!-- 30–44 -->
+          <div class="age" role="rowheader">30–44</div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="F_30_44" aria-label="Dones 30 a 44 anys"></div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="M_30_44" aria-label="Homes 30 a 44 anys"></div>
+
+          <!-- 45–59 -->
+          <div class="age" role="rowheader">45–59</div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="F_45_59" aria-label="Dones 45 a 59 anys"></div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="M_45_59" aria-label="Homes 45 a 59 anys"></div>
+
+          <!-- 60–79 -->
+          <div class="age" role="rowheader">60–79</div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="F_60_79" aria-label="Dones 60 a 79 anys"></div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="M_60_79" aria-label="Homes 60 a 79 anys"></div>
+
+          <!-- 80+ -->
+          <div class="age" role="rowheader">80 o més</div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="F_80_plus" aria-label="Dones 80 o més"></div>
+          <div><input type="number" inputmode="decimal" min="0" step="1" value="0" id="M_80_plus" aria-label="Homes 80 o més"></div>
+        </div>
+
+        <p class="helper">💡 Pots introduir enters o decimals. El gràfic i els percentatges es recalculen a cada canvi.</p>
+
+        <div class="btns" aria-label="Accions">
+          <button class="secondary" id="btn-exemple" type="button">Carrega exemple</button>
+          <button class="warn" id="btn-buida" type="button">Buida-ho tot</button>
+        </div>
+
+        <div class="summary" aria-live="polite" aria-atomic="true">
+          <div class="pill"><strong>Total persones:</strong> <span id="sum-total">0</span></div>
+          <div class="pill"><strong class="female">Total dones:</strong> <span id="sum-f">0</span> (<span id="pct-f">0%</span>)</div>
+          <div class="pill"><strong class="male">Total homes:</strong> <span id="sum-m">0</span> (<span id="pct-m">0%</span>)</div>
+        </div>
+
+        <div class="table-wrap" aria-label="Resultats numèrics">
+          <table>
+            <thead>
+              <tr>
+                <th>Franja</th>
+                <th class="female">Dones (n)</th>
+                <th>% dones / total</th>
+                <th>% dins dones</th>
+                <th class="male">Homes (n)</th>
+                <th>% homes / total</th>
+                <th>% dins homes</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body">
+              <!-- files generades per JS -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Bloc piràmide -->
+      <section class="card" aria-labelledby="chart-title">
+        <h2 id="chart-title">Piràmide de població</h2>
+
+        <div class="pyramid">
+          <div class="pyramid-header">
+            <div class="left">Dones</div>
+            <div class="center">Edat</div>
+            <div class="right">Homes</div>
+          </div>
+
+          <div class="chart" role="img" aria-label="Piràmide: dones a l’esquerra, homes a la dreta">
+            <div class="side" id="left-side">
+              <!-- 6 files (barres dones) -->
+            </div>
+
+            <div class="axis">
+              <div class="ticks"></div>
+              <div class="age-labels" id="age-labels">
+                <!-- etiquetes d’edat -->
+              </div>
+            </div>
+
+            <div class="side" id="right-side">
+              <!-- 6 files (barres homes) -->
+            </div>
+          </div>
+
+          <div class="scale" aria-hidden="true">
+            <div class="left">
+              <div>max <span id="scale-left">0%</span></div>
+              <div>0%</div>
+            </div>
+            <div></div>
+            <div class="right">
+              <div>0%</div>
+              <div>max <span id="scale-right">0%</span></div>
+            </div>
+          </div>
+
+          <div class="footnote">
+            Escala automàtica: el valor “max” és el <strong>percentatge més alt</strong> (sobre el total de població) trobat en qualsevol franja-sexe.  
+            Les barres representen <strong>% del total</strong> per franja i sexe; la taula també mostra <strong>% dins del sexe</strong>.
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // Configuració de les franges d’edat (6 franges de 0 fins a 80+)
+    const AGE_BUCKETS = [
+      { key: "0_14", label: "0–14" },
+      { key: "15_29", label: "15–29" },
+      { key: "30_44", label: "30–44" },
+      { key: "45_59", label: "45–59" },
+      { key: "60_79", label: "60–79" },
+      { key: "80_plus", label: "80 o més" }
+    ];
+
+    // Helpers
+    const toNumber = (v) => {
+      if (typeof v === "number") return v;
+      if (!v) return 0;
+      // Accepta coma decimal
+      v = ("" + v).replace(",", ".");
+      const n = parseFloat(v);
+      return isNaN(n) ? 0 : n;
+    };
+    const fmtInt = (n) => {
+      try { return new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 0 }).format(n); }
+      catch { return Math.round(n).toString(); }
+    };
+    const fmtPct = (x, digits=1) => {
+      if (!isFinite(x)) return "0%";
+      try { return new Intl.NumberFormat('ca-ES', { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x); }
+      catch { return (x*100).toFixed(digits) + "%"; }
+    };
+
+    // Map d’inputs
+    const inputs = {};
+    AGE_BUCKETS.forEach(b => {
+      inputs[`F_${b.key}`] = document.getElementById(`F_${b.key}`);
+      inputs[`M_${b.key}`] = document.getElementById(`M_${b.key}`);
+    });
+
+    // Elements de resum
+    const elSumT = document.getElementById('sum-total');
+    const elSumF = document.getElementById('sum-f');
+    const elSumM = document.getElementById('sum-m');
+    const elPctF = document.getElementById('pct-f');
+    const elPctM = document.getElementById('pct-m');
+
+    // Taula
+    const tblBody = document.getElementById('tbl-body');
+
+    // Piràmide
+    const leftSide = document.getElementById('left-side');
+    const rightSide = document.getElementById('right-side');
+    const ageLabels = document.getElementById('age-labels');
+    const scaleLeft = document.getElementById('scale-left');
+    const scaleRight = document.getElementById('scale-right');
+
+    // Crear files de la piràmide (una vegada)
+    function initPyramidUI() {
+      leftSide.innerHTML = "";
+      rightSide.innerHTML = "";
+      ageLabels.innerHTML = "";
+
+      AGE_BUCKETS.forEach(() => {
+        const rowL = document.createElement('div');
+        rowL.className = 'row';
+        const barF = document.createElement('div');
+        barF.className = 'bar female';
+        barF.textContent = '';
+        rowL.appendChild(barF);
+        leftSide.appendChild(rowL);
+
+        const rowR = document.createElement('div');
+        rowR.className = 'row';
+        const barM = document.createElement('div');
+        barM.className = 'bar male';
+        barM.textContent = '';
+        rowR.appendChild(barM);
+        rightSide.appendChild(rowR);
+
+        const lbl = document.createElement('div');
+        lbl.className = 'age-label';
+        lbl.textContent = ""; // es posa a update
+        ageLabels.appendChild(lbl);
+      });
+    }
+
+    // Generar taula (una vegada, capçaleres ja fetes)
+    function initTableUI() {
+      tblBody.innerHTML = "";
+      AGE_BUCKETS.forEach(b => {
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-age', b.key);
+        tr.innerHTML = `
+          <td>${b.label}</td>
+          <td class="female" data-cell="F_${b.key}_n">0</td>
+          <td data-cell="F_${b.key}_pctTotal">0%</td>
+          <td data-cell="F_${b.key}_pctSex">0%</td>
+          <td class="male" data-cell="M_${b.key}_n">0</td>
+          <td data-cell="M_${b.key}_pctTotal">0%</td>
+          <td data-cell="M_${b.key}_pctSex">0%</td>
+        `;
+        tblBody.appendChild(tr);
+      });
+    }
+
+    // Lectura d’inputs -> dataset
+    function readData() {
+      const F = [], M = [];
+      AGE_BUCKETS.forEach(b => {
+        F.push(toNumber(inputs[`F_${b.key}`].value));
+        M.push(toNumber(inputs[`M_${b.key}`].value));
+      });
+      return { F, M };
+    }
+
+    // Càlculs principals
+    function computeMetrics(data) {
+      const { F, M } = data;
+      const sumF = F.reduce((a,b) => a+b, 0);
+      const sumM = M.reduce((a,b) => a+b, 0);
+      const total = sumF + sumM;
+
+      // % sobre total i % dins sexe
+      const pctF_total = F.map(v => total > 0 ? v / total : 0);
+      const pctM_total = M.map(v => total > 0 ? v / total : 0);
+      const pctF_sex   = F.map(v => sumF  > 0 ? v / sumF  : 0);
+      const pctM_sex   = M.map(v => sumM  > 0 ? v / sumM  : 0);
+
+      // Per escalar la piràmide: màxim % sobre el total en qualsevol franja-sexe
+      const maxPct = Math.max(...pctF_total, ...pctM_total, 0);
+
+      return { sumF, sumM, total, pctF_total, pctM_total, pctF_sex, pctM_sex, maxPct };
+    }
+
+    // Actualitza el resum i la taula
+    function updateSummaryAndTable(data, metrics) {
+      const { F, M } = data;
+      const { sumF, sumM, total, pctF_total, pctM_total, pctF_sex, pctM_sex } = metrics;
+
+      elSumT.textContent = fmtInt(total);
+      elSumF.textContent = fmtInt(sumF);
+      elSumM.textContent = fmtInt(sumM);
+
+      const pctF_all = total > 0 ? sumF / total : 0;
+      const pctM_all = total > 0 ? sumM / total : 0;
+      elPctF.textContent = fmtPct(pctF_all, 1);
+      elPctM.textContent = fmtPct(pctM_all, 1);
+
+      // Actualitzar files
+      AGE_BUCKETS.forEach((b, i) => {
+        const row = tblBody.querySelector(`tr[data-age="${b.key}"]`);
+        row.querySelector(`[data-cell="F_${b.key}_n"]`).textContent = fmtInt(F[i]);
+        row.querySelector(`[data-cell="M_${b.key}_n"]`).textContent = fmtInt(M[i]);
+
+        row.querySelector(`[data-cell="F_${b.key}_pctTotal"]`).textContent = fmtPct(pctF_total[i], 1);
+        row.querySelector(`[data-cell="M_${b.key}_pctTotal"]`).textContent = fmtPct(pctM_total[i], 1);
+
+        row.querySelector(`[data-cell="F_${b.key}_pctSex"]`).textContent = fmtPct(pctF_sex[i], 1);
+        row.querySelector(`[data-cell="M_${b.key}_pctSex"]`).textContent = fmtPct(pctM_sex[i], 1);
+      });
+    }
+
+    // Actualitza la piràmide (barres i etiquetes)
+    function updatePyramid(data, metrics) {
+      const { F, M } = data;
+      const { total, pctF_total, pctM_total, maxPct } = metrics;
+
+      // Etiquetes d’edat
+      const labels = Array.from(ageLabels.children);
+      AGE_BUCKETS.forEach((b, i) => {
+        labels[i].textContent = b.label;
+      });
+
+      // Barres (dones esquerra, homes dreta)
+      const rowsL = Array.from(leftSide.children);
+      const rowsR = Array.from(rightSide.children);
+
+      const maxForScale = maxPct > 0 ? maxPct : 1; // evita div/0
+      AGE_BUCKETS.forEach((b, i) => {
+        const barF = rowsL[i].querySelector('.bar.female');
+        const barM = rowsR[i].querySelector('.bar.male');
+
+        // Escala relativa (0..1) respecte el màxim % sobre el total
+        const sF = Math.max(0, Math.min(1, pctF_total[i] / maxForScale));
+        const sM = Math.max(0, Math.min(1, pctM_total[i] / maxForScale));
+
+        // Creixement des de l’eix: scaleX amb transform-origin a l’eix
+        barF.style.transform = `scaleX(${sF})`;
+        barM.style.transform = `scaleX(${sM})`;
+
+        // Etiquetes dins barra: % sobre el total i (n)
+        const txtF = total > 0 ? `${fmtPct(pctF_total[i], 1)} · ${fmtInt(F[i])}` : `${fmtInt(F[i])}`;
+        const txtM = total > 0 ? `${fmtPct(pctM_total[i], 1)} · ${fmtInt(M[i])}` : `${fmtInt(M[i])}`;
+
+        barF.textContent = (F[i] > 0 || total > 0) ? txtF : '';
+        barM.textContent = (M[i] > 0 || total > 0) ? txtM : '';
+      });
+
+      // Escala “max %”
+      scaleLeft.textContent = fmtPct(maxPct, 1);
+      scaleRight.textContent = fmtPct(maxPct, 1);
+    }
+
+    // Controladors
+    function recalcAll() {
+      const data = readData();
+      const metrics = computeMetrics(data);
+      updateSummaryAndTable(data, metrics);
+      updatePyramid(data, metrics);
+    }
+
+    function clearAll() {
+      Object.values(inputs).forEach(inp => inp.value = "0");
+      recalcAll();
+    }
+
+    function loadExample() {
+      // Exemple fictici amb distribució plausible
+      const exF = [120, 140, 160, 150, 110, 70];
+      const exM = [125, 150, 155, 140, 100, 50];
+      AGE_BUCKETS.forEach((b, i) => {
+        inputs[`F_${b.key}`].value = exF[i];
+        inputs[`M_${b.key}`].value = exM[i];
+      });
+      recalcAll();
+    }
+
+    // Inicialització
+    function init() {
+      initPyramidUI();
+      initTableUI();
+      recalcAll();
+      Object.values(inputs).forEach(inp => inp.addEventListener('input', recalcAll));
+      document.getElementById('btn-buida').addEventListener('click', clearAll);
+      document.getElementById('btn-exemple').addEventListener('click', loadExample);
+    }
+    init();
+  </script>
+</body>
+</html>
